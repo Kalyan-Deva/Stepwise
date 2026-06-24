@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import type { Step, TraceResult, ComplexityResult } from "../types";
 import { runTrace, analyzeComplexity } from "../pyodide/runner";
-import { EXAMPLES } from "../examples";
+import { runTraceC } from "../c/runnerC";
+import { EXAMPLES, examplesFor, type Language } from "../examples";
 
 type Status = "idle" | "tracing" | "ready" | "error";
 
 type State = {
+  language: Language;
   code: string;
   testCase: string;
   status: Status;
@@ -23,6 +25,7 @@ type State = {
 
   setCode: (code: string) => void;
   setTestCase: (t: string) => void;
+  setLanguage: (lang: Language) => void;
   loadExample: (id: string) => void;
   trace: () => Promise<void>;
   analyze: () => Promise<void>;
@@ -37,6 +40,7 @@ type State = {
 const first = EXAMPLES[0];
 
 export const useStore = create<State>((set, get) => ({
+  language: first.lang,
   code: first.code,
   testCase: first.testCase,
   status: "idle",
@@ -54,10 +58,29 @@ export const useStore = create<State>((set, get) => ({
   setCode: (code) => set({ code }),
   setTestCase: (testCase) => set({ testCase }),
 
+  setLanguage: (lang) => {
+    if (lang === get().language) return;
+    // Switch language and drop in that language's first example.
+    const ex = examplesFor(lang)[0];
+    set({
+      language: lang,
+      code: ex.code,
+      testCase: ex.testCase,
+      steps: [],
+      status: "idle",
+      error: null,
+      warning: null,
+      current: 0,
+      playing: false,
+      complexity: null,
+    });
+  },
+
   loadExample: (id) => {
     const ex = EXAMPLES.find((e) => e.id === id);
     if (!ex) return;
     set({
+      language: ex.lang,
       code: ex.code,
       testCase: ex.testCase,
       steps: [],
@@ -71,6 +94,15 @@ export const useStore = create<State>((set, get) => ({
   },
 
   analyze: async () => {
+    if (get().language !== "python") {
+      set({
+        complexity: {
+          ok: false,
+          error: "Big-O analysis is available for Python only.",
+        },
+      });
+      return;
+    }
     set({ analyzing: true });
     const result = await analyzeComplexity(get().code, get().testCase);
     set({ analyzing: false, complexity: result });
@@ -78,7 +110,11 @@ export const useStore = create<State>((set, get) => ({
 
   trace: async () => {
     set({ status: "tracing", error: null, warning: null, playing: false });
-    const result: TraceResult = await runTrace(get().code, get().testCase);
+    const { code, testCase, language } = get();
+    const result: TraceResult =
+      language === "c"
+        ? await runTraceC(code, testCase)
+        : await runTrace(code, testCase);
     if (!result.ok) {
       set({ status: "error", error: result.error, steps: [] });
       return;

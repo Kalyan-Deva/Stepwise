@@ -8,7 +8,7 @@ import { DataViz } from "./components/DataViz";
 import { ComplexityPanel } from "./components/ComplexityPanel";
 
 export default function App() {
-  const { status, error, warning, steps, truncated, stdout, complexity } =
+  const { status, error, warning, steps, truncated, stdout, complexity, language } =
     useStore();
   const traced = status === "ready" && steps.length > 0;
 
@@ -63,14 +63,16 @@ export default function App() {
           {!traced && !error && status !== "tracing" && (
             <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-edge text-center font-display text-sm uppercase track text-fog">
               <span>
-                Pick an example or write Python, then hit{" "}
-                <span className="text-gold">▶ Trace</span>
+                Pick an example or write {language === "c" ? "C" : "Python"},
+                then hit <span className="text-gold">▶ Trace</span>
               </span>
             </div>
           )}
           {status === "tracing" && (
             <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-edge font-display text-sm uppercase track text-fog">
-              Loading Python runtime &amp; tracing…
+              {language === "c"
+                ? "Tracing…"
+                : "Loading Python runtime & tracing…"}
             </div>
           )}
 
